@@ -232,7 +232,7 @@ export class GigService implements OnModuleInit {
     if (cached) return cached;
 
     const all = await this.findAll();
-    let filtered = all
+    let filtered = excludeSoftDeleted(all)
       .filter(g => g.status === status)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
