@@ -28,6 +28,7 @@ import {
   ApiBearerAuth,
   ApiConsumes,
 } from '@nestjs/swagger';
+import { DEFAULT_PAGE_LIMIT } from '../common/pagination';
 import { ZodError } from 'zod';
 import { UserProfileService } from './user-profile.service';
 import {
@@ -69,7 +70,7 @@ export class UserProfileController {
   constructor(
     private readonly userProfileService: UserProfileService,
     private readonly s3StorageService: S3StorageService,
-  ) {}
+  ) { }
 
   @Post()
   @UseGuards(JwtAuthGuard)
@@ -361,7 +362,7 @@ export class UserProfileController {
     @Query('limit') limit?: number,
   ) {
     const safeOffset = Math.max(0, Number(offset) || 0);
-    const safeLimit = Math.min(Math.max(1, Number(limit) || 20), 100);
+    const safeLimit = Math.min(Math.max(1, Number(limit) || DEFAULT_PAGE_LIMIT), 100);
     const page = await this.userProfileService.findAll({
       userType,
       status,
@@ -419,7 +420,7 @@ export class UserProfileController {
     }
 
     const safeOffset = Math.max(0, Number(offset) || 0);
-    const safeLimit = Math.min(Math.max(1, Number(limit) || 20), 100);
+    const safeLimit = Math.min(Math.max(1, Number(limit) || DEFAULT_PAGE_LIMIT), 100);
     const page = await this.userProfileService.search(validated.q, {
       offset: safeOffset,
       limit: safeLimit,

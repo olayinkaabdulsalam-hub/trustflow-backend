@@ -53,7 +53,7 @@ export class IdempotencyKeyInterceptor implements NestInterceptor {
     private readonly reflector: Reflector,
     private readonly idempotencyService: IdempotencyKeyService,
     @Optional() private readonly metrics?: MetricsService,
-  ) {}
+  ) { }
 
   async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
     const isIdempotent = this.reflector.getAllAndOverride<boolean>(IDEMPOTENT_KEY, [
@@ -70,13 +70,27 @@ export class IdempotencyKeyInterceptor implements NestInterceptor {
 
     if (!idempotencyKey) return next.handle();
 
+    // Validate idempotency key length to prevent Redis memory exhaustion (#1049)
+    const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
+    if (idempotencyKey.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.BAD_REQUEST,
+          message: `Idempotency-Key header exceeds maximum length of ${MAX_IDEMPOTENCY_KEY_LENGTH} characters`,
+        },
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
     const caller =
       request.user?.address ??
       request.user?.sub ??
       request.headers?.['x-wallet-address'] ??
       request.ip ??
       'anonymous';
-    const routePath = `${request.method}:${request.route?.path ?? request.url}`;
+    // Extract path without query string to prevent cache misses on param reordering (#1050)
+    const basePath = request.route?.path ?? request.url?.split('?')[0] ?? request.url;
+    const routePath = `${request.method}:${basePath}`;
     const endpoint = `${caller}:${routePath}`;
     const requestHash = IdempotencyKeyService.hashBody(request.body, caller);
 

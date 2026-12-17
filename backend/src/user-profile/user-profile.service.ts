@@ -17,6 +17,7 @@ import { randomUUID } from 'crypto';
 import { config } from '../config/env.config';
 import { parseAmount, normalizeAmount } from '../common/amount';
 import { excludeSoftDeleted } from '../common/database/soft-delete';
+import { DEFAULT_PAGE_LIMIT } from '../common/pagination';
 
 export interface UserProfile {
   id: string;
@@ -77,13 +78,13 @@ export class UserProfileService implements OnModuleInit {
   constructor(
     @Optional() @Inject(REDIS_CLIENT) private readonly redis: Redis | null = null,
     @Optional() private readonly metrics?: MetricsService,
-  ) {}
+  ) { }
 
   onModuleInit(): void {
     if (!this.redis && config.NODE_ENV === 'production') {
       throw new Error(
         'UserProfileService requires REDIS_URL to be configured in production — refusing to ' +
-          'start with per-instance in-memory storage, which would silently diverge across instances.',
+        'start with per-instance in-memory storage, which would silently diverge across instances.',
       );
     }
   }
@@ -192,7 +193,7 @@ export class UserProfileService implements OnModuleInit {
 
     const total = profiles.length;
     const offset = filters?.offset ?? 0;
-    const limit = filters?.limit ?? 20;
+    const limit = filters?.limit ?? DEFAULT_PAGE_LIMIT;
     const data = profiles.slice(offset, offset + limit);
     return { data, total };
   }
@@ -363,7 +364,7 @@ export class UserProfileService implements OnModuleInit {
 
     const total = matches.length;
     const offset = options?.offset ?? 0;
-    const limit = options?.limit ?? 20;
+    const limit = options?.limit ?? DEFAULT_PAGE_LIMIT;
     const data = matches.slice(offset, offset + limit);
     return { data, total };
   }
@@ -454,7 +455,7 @@ export class UserProfileService implements OnModuleInit {
     this.metrics?.increment(USER_PROFILE_PERSISTENCE_FALLBACK_METRIC, { operation });
     this.logger.error(
       `Redis unavailable for userProfile.${operation}, falling back to per-instance memory ` +
-        '(multi-instance state will diverge until Redis recovers)',
+      '(multi-instance state will diverge until Redis recovers)',
       err instanceof Error ? err.stack : String(err),
     );
   }
